@@ -213,6 +213,34 @@ module Storage =
 
 /// WebSocket helpers
 module WebSocket =
+    [<Global("WebSocketPair")>]
+    let private pairConstructor: WebSocketPairConstructor = jsNative
+
+    [<Global("WebSocketRequestResponsePair")>]
+    let private autoResponseConstructor: WebSocketRequestResponsePairConstructor = jsNative
+
+    /// Create a new client/server pair
+    let pair () : WebSocketPair = pairConstructor.Create()
+
+    /// A request/response pair for setWebSocketAutoResponse
+    let autoResponse (request: string) (response: string) : WebSocketRequestResponsePair =
+        autoResponseConstructor.Create(request, response)
+
+    /// The 101 Switching Protocols response that hands the client end to the caller
+    [<Emit("new Response(null, { status: 101, webSocket: $0 })")>]
+    let upgrade (client: WebSocket) : Response = jsNative
+
+    [<Emit("typeof $0 === 'string'")>]
+    let private isText (message: obj) : bool = jsNative
+
+    /// Tell a text frame from a binary one in webSocketMessage. U2 is erased in Fable, so matching on
+    /// U2.Case1 / U2.Case2 directly always takes the first case; this tests typeof instead
+    let (|Text|Binary|) (message: U2<string, JS.ArrayBuffer>) =
+        if isText message then
+            Text(unbox<string> message)
+        else
+            Binary(unbox<JS.ArrayBuffer> message)
+
     /// Broadcast message to all connected clients
     let broadcast (state: DurableObjectState<obj>) (message: string) =
         let sockets = state.getWebSockets()

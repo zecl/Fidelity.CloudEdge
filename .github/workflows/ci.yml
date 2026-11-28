@@ -30,7 +30,8 @@ jobs:
         run: dotnet build Fidelity.CloudEdge.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test Fidelity.CloudEdge.sln -c Release --no-build --verbosity normal
+        # Expecto runs as an Exe, so dotnet test finds 0 tests
+        run: dotnet run --project tests/CloudEdge.Tests -c Release --no-build
 
       # What only shows up in Fable's JS output (erased U2, Emit on the pair and the 101 response)
       - name: Setup Node

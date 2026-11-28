@@ -83,6 +83,9 @@ type WebSocket =
     /// Send binary data
     abstract member send: message: JS.ArrayBuffer -> unit
 
+    /// Send binary data from a byte array (a Uint8Array in Fable)
+    abstract member send: message: byte[] -> unit
+
     /// Close the WebSocket
     abstract member close: ?code: int * ?reason: string -> unit
 
@@ -97,6 +100,43 @@ type WebSocket =
 
     /// Extensions
     abstract member extensions: string with get
+
+    /// Keep a structured-cloneable value with a hibernatable WebSocket. It survives hibernation (at most 2,048 bytes)
+    abstract member serializeAttachment: attachment: obj -> unit
+
+    /// Read the value kept with serializeAttachment, or null
+    abstract member deserializeAttachment: unit -> obj
+
+/// The two ends returned by new WebSocketPair()
+[<AllowNullLiteral>]
+[<Interface>]
+type WebSocketPair =
+    /// The end returned to the client in the 101 response
+    [<Emit("$0[0]")>]
+    abstract member client: WebSocket
+
+    /// The end the Durable Object accepts
+    [<Emit("$0[1]")>]
+    abstract member server: WebSocket
+
+[<AllowNullLiteral>]
+[<Interface>]
+type WebSocketPairConstructor =
+    [<EmitConstructor>]
+    abstract Create: unit -> WebSocketPair
+
+/// A request and response the runtime answers without waking a hibernated Durable Object
+[<AllowNullLiteral>]
+[<Interface>]
+type WebSocketRequestResponsePair =
+    abstract member request: string with get
+    abstract member response: string with get
+
+[<AllowNullLiteral>]
+[<Interface>]
+type WebSocketRequestResponsePairConstructor =
+    [<EmitConstructor>]
+    abstract Create: request: string * response: string -> WebSocketRequestResponsePair
 
 /// Options for listing storage
 [<AllowNullLiteral>]
@@ -194,6 +234,12 @@ type DurableObjectState<'Props> =
     /// Get WebSockets with specified tag
     abstract member getWebSockets: ?tag: string -> ResizeArray<WebSocket>
 
+    /// Get the tags a WebSocket was accepted with
+    abstract member getTags: ws: WebSocket -> ResizeArray<string>
+
+    /// Answer a fixed request (such as a ping) without waking the Durable Object. Call with no argument to clear it
+    abstract member setWebSocketAutoResponse: ?pair: WebSocketRequestResponsePair -> unit
+
     /// Abort all Durable Object requests
     abstract member abort: ?reason: string -> unit
 
@@ -207,8 +253,8 @@ type DurableObject =
     /// Handle alarm triggers (optional)
     abstract member alarm: unit -> JS.Promise<unit>
 
-    /// Handle WebSocket messages (optional)
-    abstract member webSocketMessage: ws: WebSocket * message: string -> JS.Promise<unit>
+    /// Handle WebSocket messages (optional). Binary frames arrive as an ArrayBuffer
+    abstract member webSocketMessage: ws: WebSocket * message: U2<string, JS.ArrayBuffer> -> JS.Promise<unit>
 
     /// Handle WebSocket close (optional)
     abstract member webSocketClose: ws: WebSocket * code: int * reason: string * wasClean: bool -> JS.Promise<unit>

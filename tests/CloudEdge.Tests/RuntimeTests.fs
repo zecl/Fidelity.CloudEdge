@@ -261,6 +261,66 @@ let tests =
                 Expect.isTrue hasClass "FacetStartupOptions should have class property"
         ]
 
+        // Fable erases these interfaces, so this only pins their shape. What they do at runtime
+        // (typeof for Text / Binary, the pair indexes, the 101 response) is checked in JS by tests/js
+        testList "Hibernatable WebSocket Type Tests" [
+            testCase "WebSocket has serializeAttachment and deserializeAttachment" <| fun _ ->
+                let t = typeof<WebSocket>
+                let serialize = t.GetMethod("serializeAttachment")
+                let deserialize = t.GetMethod("deserializeAttachment")
+                Expect.isNotNull serialize "WebSocket should have serializeAttachment"
+                Expect.isNotNull deserialize "WebSocket should have deserializeAttachment"
+                Expect.equal (serialize.GetParameters() |> Array.map (fun p -> p.ParameterType)) [| typeof<obj> |] "serializeAttachment takes one value"
+                Expect.equal deserialize.ReturnType typeof<obj> "deserializeAttachment returns the value"
+
+            testCase "WebSocket can send a byte array" <| fun _ ->
+                let sends =
+                    typeof<WebSocket>.GetMethods()
+                    |> Array.filter (fun m -> m.Name = "send")
+                    |> Array.map (fun m -> (m.GetParameters() |> Array.exactlyOne).ParameterType)
+                Expect.contains sends typeof<byte[]> "send should take byte[]"
+                Expect.contains sends typeof<JS.ArrayBuffer> "send should still take ArrayBuffer"
+                Expect.contains sends typeof<string> "send should still take string"
+
+            testCase "WebSocketPair has client and server ends" <| fun _ ->
+                let t = typeof<WebSocketPair>
+                for name in [ "client"; "server" ] do
+                    let p = t.GetProperty(name)
+                    Expect.isNotNull p $"WebSocketPair should have {name}"
+                    Expect.equal p.PropertyType typeof<WebSocket> $"{name} should be a WebSocket"
+
+            testCase "WebSocketPairConstructor creates a pair from nothing" <| fun _ ->
+                let create = typeof<WebSocketPairConstructor>.GetMethod("Create")
+                Expect.isNotNull create "WebSocketPairConstructor should have Create"
+                Expect.isEmpty (create.GetParameters()) "Create takes no arguments"
+                Expect.equal create.ReturnType typeof<WebSocketPair> "Create returns a WebSocketPair"
+
+            testCase "WebSocketRequestResponsePair is built from a request and a response" <| fun _ ->
+                let create = typeof<WebSocketRequestResponsePairConstructor>.GetMethod("Create")
+                Expect.equal (create.GetParameters() |> Array.map (fun p -> p.ParameterType)) [| typeof<string>; typeof<string> |] "Create takes request and response"
+                Expect.equal create.ReturnType typeof<WebSocketRequestResponsePair> "Create returns the pair"
+                let t = typeof<WebSocketRequestResponsePair>
+                Expect.isNotNull (t.GetProperty("request")) "pair should have request"
+                Expect.isNotNull (t.GetProperty("response")) "pair should have response"
+
+            testCase "DurableObjectState has getTags" <| fun _ ->
+                let m = typedefof<DurableObjectState<_>>.GetMethod("getTags")
+                Expect.isNotNull m "DurableObjectState should have getTags"
+                Expect.equal (m.GetParameters() |> Array.map (fun p -> p.ParameterType)) [| typeof<WebSocket> |] "getTags takes the WebSocket"
+                Expect.equal m.ReturnType typeof<ResizeArray<string>> "getTags returns the tags"
+
+            testCase "DurableObjectState has setWebSocketAutoResponse with an optional pair" <| fun _ ->
+                let m = typedefof<DurableObjectState<_>>.GetMethod("setWebSocketAutoResponse")
+                Expect.isNotNull m "DurableObjectState should have setWebSocketAutoResponse"
+                let p = m.GetParameters() |> Array.exactlyOne
+                Expect.equal p.ParameterType typeof<WebSocketRequestResponsePair option> "the pair is optional, so it can be cleared"
+
+            testCase "webSocketMessage receives text or binary" <| fun _ ->
+                let m = typeof<DurableObject>.GetMethod("webSocketMessage")
+                let types = m.GetParameters() |> Array.map (fun p -> p.ParameterType)
+                Expect.equal types [| typeof<WebSocket>; typeof<U2<string, JS.ArrayBuffer>> |] "message should be U2<string, ArrayBuffer>"
+        ]
+
         testList "Container Egress Type Tests" [
             testCase "Container interface has interceptOutboundHttp" <| fun _ ->
                 let t = typeof<Container>

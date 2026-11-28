@@ -1,0 +1,9 @@
+{
+  "name": "cloudedge-js-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "dotnet tool restore && dotnet fable . -o build",
+    "test": "node --test durable-objects.test.mjs"
+  }
+}

@@ -32,6 +32,18 @@ jobs:
       - name: Test
         run: dotnet test Fidelity.CloudEdge.sln -c Release --no-build --verbosity normal
 
+      # What only shows up in Fable's JS output (erased U2, Emit on the pair and the 101 response)
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test (Fable JS)
+        working-directory: tests/js
+        run: |
+          npm run build
+          npm test
+
       - name: Generate Fable project file
         working-directory: nuget
         run: dotnet fsi build.fsx --stage "Generate Unified Fable .fsproj"
